@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CropAI — Smart Crop Recommendation</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --soil:    #2C1A0E;
+    --earth:   #5C3D1E;
+    --leaf:    #3A7D44;
+    --sprout:  #6BBF59;
+    --sun:     #F5C842;
+    --sky:     #D6EAF8;
+    --cream:   #FAF6EF;
+    --paper:   #F2EBD9;
+    --ink:     #1A110A;
+    --muted:   #7A6650;
+    --border:  #DDD0BC;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Decorative background ── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 10% 0%, rgba(106,191,89,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 80% at 90% 100%, rgba(92,61,30,0.06) 0%, transparent 60%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── Header ── */
+  header {
+    position: relative; z-index: 10;
+    padding: 2.5rem 3rem 0;
+    display: flex; align-items: flex-start; justify-content: space-between;
+  }
+  .logo {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem; font-weight: 900;
+    color: var(--soil);
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--leaf); }
+  .tagline {
+    font-size: 0.72rem; font-weight: 400;
+    color: var(--muted); letter-spacing: 2px;
+    text-transform: uppercase; margin-top: 2px;
+  }
+  .api-status {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 0.72rem; color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    margin-top: 6px;
+  }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #ccc; transition: background 0.4s;
+  }
+  .dot.online { background: var(--sprout); box-shadow: 0 0 6px var(--sprout); }
+  .dot.offline { background: #e55; }
+
+  /* ── Hero ── */
+  .hero {
+    position: relative; z-index: 10;
+    padding: 3rem 3rem 0;
+    max-width: 760px;
+  }
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.4rem, 5vw, 3.8rem);
+    font-weight: 900; line-height: 1.1;
+    color: var(--soil);
+    margin-bottom: 1rem;
+  }
+  .hero h1 em {
+    font-style: normal; color: var(--leaf);
+    position: relative;
+  }
+  .hero h1 em::after {
+    content: '';
+    position: absolute; left: 0; bottom: 2px;
+    width: 100%; height: 3px;
+    background: var(--sun); border-radius: 2px;
+  }
+  .hero p {
+    font-size: 1rem; color: var(--muted);
+    line-height: 1.7; max-width: 480px;
+  }
+
+  /* ── Main layout ── */
+  .main {
+    position: relative; z-index: 10;
+    padding: 2.5rem 3rem 4rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    max-width: 1100px;
+  }
+
+  /* ── Card ── */
+  .card {
+    background: white;
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    padding: 2rem;
+    box-shadow: 0 2px 20px rgba(44,26,14,0.06);
+  }
+  .card-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem; font-weight: 700;
+    color: var(--soil); margin-bottom: 1.5rem;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-title .icon {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: var(--paper);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 15px;
+  }
+
+  /* ── Sliders ── */
+  .slider-group { margin-bottom: 1.25rem; }
+  .slider-label {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 6px;
+  }
+  .slider-label span:first-child {
+    font-size: 0.8rem; font-weight: 500; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1px;
+  }
+  .slider-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.9rem; font-weight: 500;
+    color: var(--soil);
+    background: var(--paper);
+    padding: 1px 8px; border-radius: 6px;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%; height: 5px;
+    background: var(--paper);
+    border-radius: 10px; outline: none;
+    cursor: pointer;
+    border: 1px solid var(--border);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--leaf);
+    border: 2px solid white;
+    box-shadow: 0 1px 6px rgba(58,125,68,0.4);
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+    box-shadow: 0 2px 10px rgba(58,125,68,0.5);
+  }
+
+  /* ── Button ── */
+  .predict-btn {
+    width: 100%; padding: 14px;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem; font-weight: 700;
+    color: white;
+    background: var(--leaf);
+    border: none; border-radius: 12px;
+    cursor: pointer; margin-top: 0.5rem;
+    letter-spacing: 0.3px;
+    transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+    box-shadow: 0 4px 14px rgba(58,125,68,0.3);
+    position: relative; overflow: hidden;
+  }
+  .predict-btn::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15), transparent);
+  }
+  .predict-btn:hover {
+    background: #2e6636;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(58,125,68,0.4);
+  }
+  .predict-btn:active { transform: translateY(0); }
+  .predict-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+  /* ── Results panel ── */
+  .result-panel {
+    display: flex; flex-direction: column; gap: 1.25rem;
+  }
+
+  .result-empty {
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100%; min-height: 300px;
+    color: var(--muted); text-align: center;
+    gap: 12px;
+  }
+  .result-empty .big-icon { font-size: 3rem; opacity: 0.4; }
+  .result-empty p { font-size: 0.85rem; line-height: 1.6; max-width: 200px; }
+
+  /* ── Best crop highlight ── */
+  .best-crop {
+    background: linear-gradient(135deg, var(--leaf), #2e6636);
+    border-radius: 16px; padding: 1.5rem;
+    color: white; text-align: center;
+    position: relative; overflow: hidden;
+    animation: fadeUp 0.4s ease;
+  }
+  .best-crop::before {
+    content: '';
+    position: absolute; top: -30px; right: -30px;
+    width: 120px; height: 120px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 50%;
+  }
+  .best-crop .bc-label {
+    font-size: 0.7rem; text-transform: uppercase;
+    letter-spacing: 2px; opacity: 0.75; margin-bottom: 6px;
+  }
+  .best-crop .bc-icon { font-size: 2.8rem; margin-bottom: 4px; }
+  .best-crop .bc-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.8rem; font-weight: 900;
+    text-transform: capitalize;
+  }
+  .best-crop .bc-conf {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem; opacity: 0.8; margin-top: 4px;
+  }
+
+  /* ── Profit box ── */
+  .profit-box {
+    background: var(--paper);
+    border: 1.5px solid var(--border);
+    border-radius: 14px; padding: 1rem 1.25rem;
+    display: flex; align-items: center; gap: 14px;
+    animation: fadeUp 0.5s ease;
+  }
+  .profit-icon { font-size: 1.8rem; }
+  .profit-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 2px; }
+  .profit-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem; font-weight: 700;
+    color: var(--soil); text-transform: capitalize;
+  }
+  .profit-price {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.8rem; color: var(--leaf); font-weight: 500;
+  }
+
+  /* ── Top crops ── */
+  .top-label {
+    font-size: 0.7rem; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1.5px;
+    margin-bottom: 8px;
+  }
+  .crop-row {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 10px;
+    animation: fadeUp 0.5s ease;
+  }
+  .crop-row .cr-icon { font-size: 1.2rem; width: 28px; text-align: center; }
+  .crop-row .cr-info { flex: 1; }
+  .crop-row .cr-name {
+    font-size: 0.85rem; font-weight: 500;
+    color: var(--soil); text-transform: capitalize;
+    margin-bottom: 3px;
+  }
+  .bar-track {
+    height: 5px; background: var(--paper);
+    border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .bar-fill {
+    height: 100%; border-radius: 10px;
+    transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+  }
+  .crop-row .cr-pct {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem; color: var(--muted); min-width: 36px;
+    text-align: right;
+  }
+  .cr-price-badge {
+    font-size: 0.7rem; font-family: 'DM Mono', monospace;
+    background: var(--paper); color: var(--earth);
+    border: 1px solid var(--border);
+    padding: 1px 7px; border-radius: 20px; white-space: nowrap;
+  }
+
+  /* ── Error ── */
+  .error-box {
+    background: #fff5f5; border: 1.5px solid #fca5a5;
+    border-radius: 12px; padding: 1rem 1.25rem;
+    font-size: 0.82rem; color: #b91c1c;
+    display: none;
+  }
+  .error-box.show { display: block; animation: fadeUp 0.3s ease; }
+
+  /* ── Loading spinner ── */
+  .spinner {
+    display: none; text-align: center;
+    padding: 2rem; color: var(--muted); font-size: 0.85rem;
+  }
+  .spinner.show { display: block; }
+  .spinner::before {
+    content: '🌱';
+    display: block; font-size: 2rem;
+    animation: grow 1s ease-in-out infinite alternate;
+    margin-bottom: 8px;
+  }
+
+  /* ── Footer ── */
+  footer {
+    position: relative; z-index: 10;
+    padding: 1.5rem 3rem;
+    font-size: 0.72rem; color: var(--muted);
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; gap: 8px;
+  }
+  footer a { color: var(--leaf); text-decoration: none; }
+  footer code {
+    font-family: 'DM Mono', monospace;
+    background: var(--paper); padding: 1px 6px;
+    border-radius: 4px; font-size: 0.7rem;
+  }
+
+  /* ── Animations ── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes grow {
+    from { transform: scale(0.85); }
+    to   { transform: scale(1.1); }
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 700px) {
+    header, .hero, .main, footer { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .main { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">Crop<span>AI</span></div>
+    <div class="tagline">Smart Agriculture Recommendation</div>
+  </div>
+  <div>
+    <div class="api-status">
+      <div class="dot" id="status-dot"></div>
+      <span id="status-text">checking api...</span>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <h1>Grow the <em>right crop</em>,<br>at the right time.</h1>
+  <p>Enter your soil composition and local weather data. Our Random Forest model will recommend the best — and most profitable — crop for your land.</p>
+</section>
+
+<main class="main">
+
+  <!-- Left: Input form -->
+  <div class="card">
+    <div class="card-title">
+      <div class="icon">🌍</div> Soil & Climate Data
+    </div>
+
+    <!-- Soil -->
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>Nitrogen (N)</span>
+        <span class="slider-value" id="v-n">90</span>
+      </div>
+      <input type="range" min="0" max="140" value="90" id="r-n"
+        oninput="document.getElementById('v-n').textContent=this.value">
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>Phosphorus (P)</span>
+        <span class="slider-value" id="v-p">40</span>
+      </div>
+      <input type="range" min="5" max="145" value="40" id="r-p"
+        oninput="document.getElementById('v-p').textContent=this.value">
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>Potassium (K)</span>
+        <span class="slider-value" id="v-k">40</span>
+      </div>
+      <input type="range" min="5" max="205" value="40" id="r-k"
+        oninput="document.getElementById('v-k').textContent=this.value">
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>pH Level</span>
+        <span class="slider-value" id="v-ph">6.5</span>
+      </div>
+      <input type="range" min="3.5" max="10" value="6.5" step="0.1" id="r-ph"
+        oninput="document.getElementById('v-ph').textContent=parseFloat(this.value).toFixed(1)">
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>Temperature (°C)</span>
+        <span class="slider-value" id="v-t">25</span>
+      </div>
+      <input type="range" min="8" max="44" value="25" id="r-t"
+        oninput="document.getElementById('v-t').textContent=this.value">
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>Humidity (%)</span>
+        <span class="slider-value" id="v-h">80</span>
+      </div>
+      <input type="range" min="14" max="100" value="80" id="r-h"
+        oninput="document.getElementById('v-h').textContent=this.value">
+    </div>
+
+    <div class="slider-group">
+      <div class="slider-label">
+        <span>Rainfall (mm)</span>
+        <span class="slider-value" id="v-rf">200</span>
+      </div>
+      <input type="range" min="20" max="300" value="200" id="r-rf"
+        oninput="document.getElementById('v-rf').textContent=this.value">
+    </div>
+
+    <div class="error-box" id="error-box">
+      ⚠️ <span id="error-msg">Could not connect to API.</span>
+    </div>
+
+    <button class="predict-btn" id="predict-btn" onclick="predict()">
+      Analyse & Recommend →
+    </button>
+  </div>
+
+  <!-- Right: Results -->
+  <div class="card">
+    <div class="card-title">
+      <div class="icon">🌾</div> Recommendation
+    </div>
+
+    <div id="result-empty" class="result-empty">
+      <div class="big-icon">🌱</div>
+      <p>Adjust the sliders and click <strong>Analyse & Recommend</strong> to see results.</p>
+    </div>
+
+    <div class="spinner" id="spinner">Analysing your soil data...</div>
+
+    <div class="result-panel" id="result-panel" style="display:none">
+
+      <!-- Best crop -->
+      <div class="best-crop" id="best-crop-box">
+        <div class="bc-label">Best Suitable Crop</div>
+        <div class="bc-icon" id="bc-icon">🌾</div>
+        <div class="bc-name" id="bc-name">—</div>
+        <div class="bc-conf" id="bc-conf">—</div>
+      </div>
+
+      <!-- Most profitable -->
+      <div class="profit-box" id="profit-box">
+        <div class="profit-icon" id="profit-icon">💰</div>
+        <div>
+          <div class="profit-label">Most Profitable</div>
+          <div class="profit-name" id="profit-name">—</div>
+          <div class="profit-price" id="profit-price">—</div>
+        </div>
+      </div>
+
+      <!-- Top 3 -->
+      <div>
+        <div class="top-label">Top 3 Matches</div>
+        <div id="crop-rows"></div>
+      </div>
+
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <span>CropAI — Powered by Random Forest ML</span>
+  <span>Flask API at <code>http://127.0.0.1:5000</code> · <a href="http://127.0.0.1:5000/" target="_blank">Check status ↗</a></span>
+</footer>
+
+<script>
+const API = "http://127.0.0.1:5000";
+
+const ICONS = {
+  rice:"🌾", wheat:"🌿", maize:"🌽", cotton:"🌸", sugarcane:"🎋",
+  coffee:"☕", jute:"🪢", lentil:"🟤", chickpea:"🫘", pigeonpeas:"🟡",
+  kidneybeans:"🫘", mothbeans:"🫘", mungbean:"🟢", blackgram:"⚫",
+  pomegranate:"🍎", mango:"🥭", grapes:"🍇", watermelon:"🍉",
+  muskmelon:"🍈", apple:"🍎", orange:"🍊", papaya:"🍈",
+  coconut:"🥥", banana:"🍌"
+};
+const COLORS = ["#3A7D44","#6BBF59","#A8D5A2"];
+
+// Check API status on load
+async function checkStatus() {
+  try {
+    const r = await fetch(API + "/", { mode: "cors" });
+    if (r.ok) {
+      document.getElementById("status-dot").className = "dot online";
+      document.getElementById("status-text").textContent = "api online";
+    } else throw new Error();
+  } catch {
+    document.getElementById("status-dot").className = "dot offline";
+    document.getElementById("status-text").textContent = "api offline";
+  }
+}
+checkStatus();
+setInterval(checkStatus, 10000);
+
+async function predict() {
+  const btn = document.getElementById("predict-btn");
+  const spinner = document.getElementById("spinner");
+  const errBox = document.getElementById("error-box");
+  const panel = document.getElementById("result-panel");
+  const empty = document.getElementById("result-empty");
+
+  // Reset
+  errBox.classList.remove("show");
+  panel.style.display = "none";
+  empty.style.display = "none";
+  spinner.classList.add("show");
+  btn.disabled = true;
+
+  const payload = {
+    N:           +document.getElementById("r-n").value,
+    P:           +document.getElementById("r-p").value,
+    K:           +document.getElementById("r-k").value,
+    temperature: +document.getElementById("r-t").value,
+    humidity:    +document.getElementById("r-h").value,
+    ph:          +document.getElementById("r-ph").value,
+    rainfall:    +document.getElementById("r-rf").value
+  };
+
+  try {
+    const res = await fetch(API + "/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) throw new Error("Server error: " + res.status);
+    const data = await res.json();
+    if (data.error) throw new Error(data.error);
+
+    renderResults(data);
+
+  } catch (err) {
+    errBox.classList.add("show");
+    document.getElementById("error-msg").textContent =
+      err.message.includes("fetch")
+        ? "Cannot connect to API. Make sure flask_api.py is running on port 5000."
+        : err.message;
+    empty.style.display = "flex";
+  } finally {
+    spinner.classList.remove("show");
+    btn.disabled = false;
+  }
+}
+
+function renderResults(data) {
+  const best = data.best_crop;
+  const profitable = data.profitable_crop;
+  const tops = data.top_crops;
+  const total = tops.reduce((s, c) => s + c.confidence, 0) || 1;
+
+  // Best crop box
+  document.getElementById("bc-icon").textContent = ICONS[best] || "🌱";
+  document.getElementById("bc-name").textContent = best;
+  document.getElementById("bc-conf").textContent =
+    `${tops[0].confidence.toFixed(1)}% confidence`;
+
+  // Profit box
+  const profData = tops.find(c => c.crop === profitable) || tops[0];
+  document.getElementById("profit-icon").textContent = ICONS[profitable] || "💰";
+  document.getElementById("profit-name").textContent = profitable;
+  document.getElementById("profit-price").textContent =
+    `₹${profData.price_per_kg}/kg market price`;
+
+  // Top 3 bars
+  const rowsEl = document.getElementById("crop-rows");
+  rowsEl.innerHTML = tops.map((c, i) => `
+    <div class="crop-row">
+      <div class="cr-icon">${ICONS[c.crop] || "🌱"}</div>
+      <div class="cr-info">
+        <div class="cr-name">${c.crop}</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${c.confidence}%; background:${COLORS[i]}"></div>
+        </div>
+      </div>
+      <div class="cr-pct">${c.confidence.toFixed(1)}%</div>
+      <div class="cr-price-badge">₹${c.price_per_kg}</div>
+    </div>
+  `).join('');
+
+  document.getElementById("result-panel").style.display = "flex";
+}
+</script>
+</body>
+</html>
